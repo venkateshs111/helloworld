@@ -1,18 +1,15 @@
-FROM dockerfile/java:oracle-java8
+FROM maven:3.9.6-eclipse-temurin-8 AS build
 
-ENV MAVEN_VERSION 3.2.5
+WORKDIR /app
+COPY . .
 
-RUN curl -sSL http://archive.apache.org/dist/maven/maven-3/$MAVEN_VERSION/binaries/apache-maven-$MAVEN_VERSION-bin.tar.gz | tar xzf - -C /usr/share \
-  && mv /usr/share/apache-maven-$MAVEN_VERSION /usr/share/maven \
-  && ln -s /usr/share/maven/bin/mvn /usr/bin/mvn
+RUN mvn clean package -DskipTests
 
-ENV MAVEN_HOME /usr/share/maven
+FROM eclipse-temurin:8-jre
 
-COPY . /data/springboot-helloworld
-WORKDIR /data/springboot-helloworld
-
-RUN ["mvn", "clean", "install"]
+WORKDIR /app
+COPY --from=build /app/target/helloworld-0.0.1-SNAPSHOT.jar app.jar
 
 EXPOSE 8080
 
-CMD ["java", "-jar", "target/helloworld-0.0.1-SNAPSHOT.jar"]
+CMD ["java", "-jar", "app.jar"]
