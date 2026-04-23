@@ -1,0 +1,79 @@
+trigger:
+  - master
+  - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  buildConfiguration: 'Release'
+  artifactName: 'helloworld-app'
+
+stages:
+  - stage: Build
+    displayName: 'Build and Test'
+    jobs:
+      - job: BuildJob
+        displayName: 'Build Java Application'
+        steps:
+          - task: JavaToolInstaller@0
+            inputs:
+              versionSpec: '8'
+              jdkArchitectureOption: 'x64'
+              jdkSourceOption: 'PreInstalled'
+            displayName: 'Setup Java 8'
+
+          - task: Maven@3
+            inputs:
+              mavenPomFile: 'pom.xml'
+              mavenOptions: '-Xmx3072m'
+              javaHomeOption: 'JDKVersion'
+              jdkVersionOption: '1.8'
+              jdkArchitectureOption: 'x64'
+              publishJUnitResults: true
+              testResultsFiles: '**/surefire-reports/TEST-*.xml'
+              goals: 'clean install'
+            displayName: 'Maven Build and Test'
+
+          - task: PublishCodeCoverageResults@1
+            inputs:
+              codeCoverageTool: Cobertura
+              summaryFileLocation: '$(System.DefaultWorkingDirectory)/**/target/site/cobertura/coverage.xml'
+            displayName: 'Publish Code Coverage'
+            condition: always()
+
+          - task: PublishBuildArtifacts@1
+            inputs:
+              pathToPublish: '$(Build.ArtifactStagingDirectory)'
+              artifactName: '$(artifactName)'
+              publishLocation: 'Container'
+            displayName: 'Publish Build Artifacts'
+
+  - stage: Package
+    displayName: 'Package Docker Image'
+    dependsOn: Build
+    condition: succeeded()
+    jobs:
+      - job: DockerJob
+        displayName: 'Build Docker Image'
+        steps:
+          - task: Docker@2
+            inputs:
+              command: 'build'
+              Dockerfile: '**/Dockerfile'
+              tags: |
+                latest
+                $(Build.BuildId)
+            displayName: 'Build Docker Image'
+            condition: succeeded()
+
+  - stage: Release
+    displayName: 'Release'
+    dependsOn: Package
+    condition: succeeded()
+    jobs:
+      - job: ReleaseJob
+        displayName: 'Create Release Artifacts'
+        steps:
+          - script: echo "Release stage - artifacts ready for deployment"
+            displayName: 'Release Complete'

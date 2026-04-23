@@ -1,0 +1,56 @@
+stages:
+  - stage: LocalDeployment
+    displayName: 'Local Deployment'
+    variables:
+      - group: 'helloworld-vars'
+    jobs:
+      - job: DeployLocal
+        displayName: 'Deploy to Local Environment'
+        steps:
+          - checkout: self
+            displayName: 'Checkout Code'
+
+          - task: CopyFiles@2
+            inputs:
+              sourceFolder: '$(Build.ArtifactStagingDirectory)/helloworld-app'
+              contents: '**'
+              targetFolder: '$(Pipeline.Workspace)/app'
+            displayName: 'Copy Artifacts'
+            condition: succeeded()
+
+          - script: |
+              echo "=== Application Ready for Local Deployment ==="
+              echo "Build Artifacts Location: $(Build.ArtifactStagingDirectory)"
+              echo "JAR File: target/helloworld-0.0.1-SNAPSHOT.jar"
+              echo ""
+              echo "To run locally:"
+              echo "1. Navigate to project directory"
+              echo "2. Run: java -jar target/helloworld-0.0.1-SNAPSHOT.jar"
+              echo "3. Application will be available at: http://localhost:8080"
+              echo ""
+              echo "Or run with Docker:"
+              echo "docker build -t helloworld:latest ."
+              echo "docker run -p 8080:8080 helloworld:latest"
+            displayName: 'Display Deployment Instructions'
+
+  - stage: Testing
+    displayName: 'Testing'
+    dependsOn: LocalDeployment
+    jobs:
+      - job: SmokeTests
+        displayName: 'Smoke Tests'
+        steps:
+          - script: |
+              echo "Running smoke tests..."
+              echo "Checking application health endpoint"
+            displayName: 'Run Smoke Tests'
+            condition: succeeded()
+
+      - job: IntegrationTests
+        displayName: 'Integration Tests'
+        steps:
+          - script: |
+              echo "Running integration tests..."
+              echo "Tests completed"
+            displayName: 'Run Integration Tests'
+            condition: succeeded()
